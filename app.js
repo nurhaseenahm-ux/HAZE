@@ -2,7 +2,7 @@ const SUPABASE_URL = 'https://pwcddnwjdxsrtijgzwgm.supabase.co';
 
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_FcJd8OKKVJeV8IjqGH3jhg_Wjwwtlet';
 
-const supabase = window.supabase.createClient(
+const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_PUBLISHABLE_KEY
 );const view=document.querySelector('#view'),crumb=document.querySelector('#crumb'),toast=document.querySelector('#toast');
