@@ -239,13 +239,19 @@ section {
 }
 
 .tile {
-  min-height: 140px;
-  cursor: pointer;
+    min-height: 140px;
+    cursor: pointer;
+    background: linear-gradient(145deg, #202522, #141817);
+    border: 1px solid #454B45;
+    border-radius: 15px;
+    transition: all 0.25s ease;
 }
 
 .tile:hover {
-  border-color: var(--titanium);
-  background: #1D2327;
+    border-color: var(--orange);
+    background: linear-gradient(145deg, #29231F, #171817);
+    box-shadow: 0 0 18px rgba(232, 117, 61, 0.16);
+    transform: translateY(-3px);
 }
 
 .tile b {
