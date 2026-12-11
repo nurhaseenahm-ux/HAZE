@@ -19,3 +19,19 @@ function drawScenes(){let a=JSON.parse(localStorage.getItem('hazeScenes')||'[]')
 document.querySelector('#nav').addEventListener('click',e=>{let b=e.target.closest('[data-page]');if(b)show(b.dataset.page)});
 view.addEventListener('click',e=>{let go=e.target.closest('[data-go]');if(go){show(go.dataset.go);return}if(e.target.id==='saveBrief'){let d={title:title.value,idea:idea.value,format:format.value};if(!d.title||!d.idea)return msg('Add a title and idea first.');localStorage.setItem('hazeBrief',JSON.stringify(d));msg('Brief saved in this browser.')}if(e.target.id==='addScene'){if(!project.value||!scene.value)return msg('Add project name and scene description.');let a=JSON.parse(localStorage.getItem('hazeScenes')||'[]');a.push({name:project.value,desc:scene.value});localStorage.setItem('hazeScenes',JSON.stringify(a));drawScenes();msg('Scene added.')}if(e.target.id==='saveCampaign'){let d={brand:brand.value,audience:audience.value,outcome:outcome.value};if(!d.brand||!d.audience||!d.outcome)return msg('Complete all campaign fields.');localStorage.setItem('hazeCampaign',JSON.stringify(d));msg('Campaign brief saved in this browser.')}});
 show('overview');
+// HAZE AUTH STATUS
+async function checkUserSession() {
+  const { data, error } = await supabaseClient.auth.getSession();
+
+  if (error) {
+    console.error('Session error:', error.message);
+    return;
+  }
+
+  console.log(
+    data.session
+      ? 'HAZE user is logged in'
+      : 'HAZE user is not logged in'
+  );
+}
+checkUserSession();
