@@ -353,19 +353,33 @@ const authToggle = document.getElementById('auth-toggle');
 const authTitle = document.getElementById('auth-title');
 const authMessage = document.getElementById('auth-message');
 
+const signupFields = document.getElementById('signup-fields');
+const authFullname = document.getElementById('auth-fullname');
+const authUsername = document.getElementById('auth-username');
+const usernameMessage = document.getElementById('username-message');
+const authConfirmPassword = document.getElementById('auth-confirm-password');
+
 let isSignup = false;
 
 function showAuthScreen(showLogin) {
   authScreen.style.display = showLogin ? 'flex' : 'none';
 }
 
-authToggle.addEventListener('click', () => {
-  isSignup = !isSignup;
+function updateAuthMode() {
+  signupFields.style.display = isSignup ? 'block' : 'none';
+  authConfirmPassword.style.display = isSignup ? 'block' : 'none';
 
   authTitle.textContent = isSignup ? 'Create Account' : 'Welcome Back';
-  authSubmit.textContent = isSignup ? 'Sign Up' : 'Login';
+  authSubmit.textContent = isSignup ? 'Create Account' : 'Login';
   authToggle.textContent = isSignup ? 'Back to Login' : 'Create an account';
+
   authMessage.textContent = '';
+  usernameMessage.textContent = '';
+}
+
+authToggle.addEventListener('click', () => {
+  isSignup = !isSignup;
+  updateAuthMode();
 });
 
 authSubmit.addEventListener('click', async () => {
@@ -377,18 +391,67 @@ authSubmit.addEventListener('click', async () => {
     return;
   }
 
+  let fullName = '';
+  let username = '';
+
+  if (isSignup) {
+    fullName = authFullname.value.trim();
+    username = authUsername.value.trim().toLowerCase();
+
+    const usernamePattern = /^@[a-z0-9][a-z0-9_]{2,29}$/;
+
+    if (!fullName) {
+      authMessage.textContent = 'Please enter your full name.';
+      return;
+    }
+
+    if (!usernamePattern.test(username)) {
+      usernameMessage.textContent =
+        'Use @ followed by 3–30 lowercase letters, numbers or underscores.';
+      return;
+    }
+
+    if (password.length < 8) {
+      authMessage.textContent = 'Password must contain at least 8 characters.';
+      return;
+    }
+
+    if (password !== authConfirmPassword.value) {
+      authMessage.textContent = 'Passwords do not match.';
+      return;
+    }
+  }
+
   authSubmit.disabled = true;
   authMessage.textContent = 'Please wait...';
 
   try {
     const result = isSignup
-      ? await supabaseClient.auth.signUp({ email, password })
-      : await supabaseClient.auth.signInWithPassword({ email, password });
+      ? await supabaseClient.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              display_name: fullName,
+              username: username
+            }
+          }
+        })
+      : await supabaseClient.auth.signInWithPassword({
+          email,
+          password
+        });
 
-    if (result.error) throw result.error;
+    if (result.error) {
+      if (result.error.code === '23505') {
+        throw new Error('This HAZE ID is already taken. Please choose another.');
+      }
+      throw result.error;
+    }
 
     if (isSignup && !result.data.session) {
-      authMessage.textContent = 'Account created. Please check your email to confirm.';
+      authMessage.textContent =
+        'Account created! Please check your email to confirm your account.';
     } else {
       authMessage.textContent = 'Welcome to HAZE!';
     }
