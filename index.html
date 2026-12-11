@@ -24,33 +24,55 @@
       <strong>Not connected</strong>
     </div>
   </aside>
+
   <main>
     <header>
       <span>Workspace / <b id="crumb">Overview</b></span>
       <span class="status">● Foundation preview</span>
     </header>
+
     <section id="view"></section>
+
     <footer>
       HAZE
       <span>CREATE BEYOND LIMITS.</span>
       <span>Integrations not connected</span>
     </footer>
   </main>
+
   <div id="toast"></div>
- <!-- HAZE LOGIN SCREEN -->
-<div id="auth-screen" style="display:none;position:fixed;inset:0;z-index:9999;background:#0B0D0F;color:#F4F6F7;align-items:center;justify-content:center;padding:24px;">
-  <div style="width:100%;max-width:420px;background:#171B1F;padding:32px;border-radius:16px;">
-    <h1>HAZE</h1>
-    <p>CREATE BEYOND LIMITS.</p>
-    <h2 id="auth-title">Welcome Back</h2>
-    <input id="auth-email" type="email" placeholder="Email address" style="width:100%;padding:14px;margin:8px 0;">
-    <input id="auth-password" type="password" placeholder="Password" style="width:100%;padding:14px;margin:8px 0;">
-    <button id="auth-submit" style="width:100%;padding:14px;margin-top:12px;">Login</button>
-    <p id="auth-message"></p>
-    <button id="auth-toggle" style="background:none;color:#E8753D;border:0;cursor:pointer;">Create an account</button>
+
+  <!-- HAZE AUTH SCREEN -->
+  <div id="auth-screen" style="display:none;position:fixed;inset:0;z-index:9999;background:#0B0D0F;color:#F4F6F7;align-items:center;justify-content:center;padding:24px;overflow-y:auto;">
+    <div style="width:100%;max-width:420px;background:#171B1F;padding:32px;border-radius:16px;margin:auto;">
+      <h1>HAZE</h1>
+      <p>CREATE BEYOND LIMITS.</p>
+
+      <h2 id="auth-title">Welcome Back</h2>
+
+      <div id="signup-fields" style="display:none;">
+        <input id="auth-fullname" type="text" placeholder="Full Name" autocomplete="name" style="width:100%;padding:14px;margin:8px 0;box-sizing:border-box;">
+
+        <input id="auth-username" type="text" placeholder="HAZE ID (e.g. @sarahcreates)" autocomplete="username" style="width:100%;padding:14px;margin:8px 0;box-sizing:border-box;">
+
+        <p id="username-message" style="font-size:12px;color:#E8753D;"></p>
+      </div>
+
+      <input id="auth-email" type="email" placeholder="Email address" autocomplete="email" style="width:100%;padding:14px;margin:8px 0;box-sizing:border-box;">
+
+      <input id="auth-password" type="password" placeholder="Password" autocomplete="new-password" style="width:100%;padding:14px;margin:8px 0;box-sizing:border-box;">
+
+      <input id="auth-confirm-password" type="password" placeholder="Confirm Password" autocomplete="new-password" style="display:none;width:100%;padding:14px;margin:8px 0;box-sizing:border-box;">
+
+      <button id="auth-submit" style="width:100%;padding:14px;margin-top:12px;">Login</button>
+
+      <p id="auth-message"></p>
+
+      <button id="auth-toggle" style="background:none;color:#E8753D;border:0;cursor:pointer;">Create an account</button>
+    </div>
   </div>
-</div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
