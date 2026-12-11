@@ -37,7 +37,20 @@
     </footer>
   </main>
   <div id="toast"></div>
- <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+ <!-- HAZE LOGIN SCREEN -->
+<div id="auth-screen" style="display:none;position:fixed;inset:0;z-index:9999;background:#0B0D0F;color:#F4F6F7;align-items:center;justify-content:center;padding:24px;">
+  <div style="width:100%;max-width:420px;background:#171B1F;padding:32px;border-radius:16px;">
+    <h1>HAZE</h1>
+    <p>CREATE BEYOND LIMITS.</p>
+    <h2 id="auth-title">Welcome Back</h2>
+    <input id="auth-email" type="email" placeholder="Email address" style="width:100%;padding:14px;margin:8px 0;">
+    <input id="auth-password" type="password" placeholder="Password" style="width:100%;padding:14px;margin:8px 0;">
+    <button id="auth-submit" style="width:100%;padding:14px;margin-top:12px;">Login</button>
+    <p id="auth-message"></p>
+    <button id="auth-toggle" style="background:none;color:#E8753D;border:0;cursor:pointer;">Create an account</button>
+  </div>
+</div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="app.js"></script>
 </body>
 </html>
