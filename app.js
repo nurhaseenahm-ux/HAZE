@@ -35,3 +35,73 @@ async function checkUserSession() {
   );
 }
 checkUserSession();
+// HAZE LOGIN AND SIGNUP
+const authScreen = document.getElementById('auth-screen');
+const authEmail = document.getElementById('auth-email');
+const authPassword = document.getElementById('auth-password');
+const authSubmit = document.getElementById('auth-submit');
+const authToggle = document.getElementById('auth-toggle');
+const authTitle = document.getElementById('auth-title');
+const authMessage = document.getElementById('auth-message');
+
+let isSignup = false;
+
+function showAuthScreen(show) {
+  authScreen.style.display = show ? 'flex' : 'none';
+}
+
+authToggle.addEventListener('click', () => {
+  isSignup = !isSignup;
+
+  authTitle.textContent = isSignup ? 'Create Account' : 'Welcome Back';
+  authSubmit.textContent = isSignup ? 'Sign Up' : 'Login';
+  authToggle.textContent = isSignup ? 'Back to Login' : 'Create an account';
+  authMessage.textContent = '';
+});
+
+authSubmit.addEventListener('click', async () => {
+  const email = authEmail.value.trim();
+  const password = authPassword.value;
+
+  if (!email || !password) {
+    authMessage.textContent = 'Please enter your email and password.';
+    return;
+  }
+
+  authSubmit.disabled = true;
+  authMessage.textContent = 'Please wait...';
+
+  try {
+    const result = isSignup
+      ? await supabaseClient.auth.signUp({ email, password })
+      : await supabaseClient.auth.signInWithPassword({ email, password });
+
+    if (result.error) throw result.error;
+
+    if (isSignup && !result.data.session) {
+      authMessage.textContent = 'Account created. Please check your email to confirm.';
+    } else {
+      authMessage.textContent = 'Welcome to HAZE!';
+    }
+  } catch (error) {
+    authMessage.textContent = error.message;
+  } finally {
+    authSubmit.disabled = false;
+  }
+});
+
+supabaseClient.auth.onAuthStateChange((event, session) => {
+  showAuthScreen(!session);
+});
+
+(async function initializeHAZEAuth() {
+  const { data, error } = await supabaseClient.auth.getSession();
+
+  if (error) {
+    authMessage.textContent = error.message;
+    showAuthScreen(true);
+    return;
+  }
+
+  showAuthScreen(!data.session);
+})();
