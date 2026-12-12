@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#101116">
+  <meta name="theme-color" content="#0B0D0F">
 
   <title>HAZE — Create Beyond Limits</title>
 
@@ -23,11 +23,32 @@
     <small>WORKSPACE</small>
 
     <nav id="nav">
+
       <button class="active" data-page="overview">◈ Overview</button>
-      <button data-page="director">✦ Director</button>
-      <button data-page="creative">▧ Creative Tools</button>
-      <button data-page="storyboard">▤ Storyboard</button>
-      <button data-page="marketing">◎ Marketing</button>
+
+      <small>CREATIVE STUDIOS</small>
+
+      <button data-page="director">✦ Director Studio</button>
+      <button data-page="ai-image">▧ AI Image Studio</button>
+      <button data-page="ai-video">▶ AI Video Studio</button>
+      <button data-page="ai-music">♫ AI Music Studio</button>
+      <button data-page="ai-voice">◖ AI Voice Studio</button>
+      <button data-page="ai-3d">◇ AI 3D Studio</button>
+
+      <small>PRODUCTION STUDIOS</small>
+
+      <button data-page="character">♙ Character Studio</button>
+      <button data-page="cinema">▣ Cinema Studio</button>
+      <button data-page="storyboard">▤ Storyboard Studio</button>
+      <button data-page="marketing">◎ Marketing Studio</button>
+      <button data-page="canvas">✧ Creative Canvas</button>
+
+      <small>YOUR WORKSPACE</small>
+
+      <button data-page="projects">▣ My Projects</button>
+      <button data-page="community">◉ Community</button>
+      <button data-page="wallet">◈ HAZE Wallet</button>
+
     </nav>
 
     <!-- USER PROFILE -->
@@ -66,9 +87,9 @@
     </div>
 
     <!-- HAZE WALLET -->
-    <div class="wallet">
+    <div class="wallet" id="sidebar-wallet">
       HAZE WALLET<br>
-      <strong>Not connected</strong>
+      <strong id="wallet-balance">Not connected</strong>
     </div>
 
   </aside>
@@ -83,7 +104,7 @@
       </span>
 
       <span class="status">
-        ● Foundation preview
+        ● HAZE Workspace
       </span>
     </header>
 
@@ -92,7 +113,7 @@
     <footer>
       HAZE
       <span>CREATE BEYOND LIMITS.</span>
-      <span>Integrations not connected</span>
+      <span>TITANIUM ORANGE EDITION</span>
     </footer>
 
   </main>
@@ -124,6 +145,7 @@
       padding:32px;
       border-radius:16px;
       margin:auto;
+      border:1px solid #343B41;
     ">
 
       <h1>HAZE</h1>
@@ -190,7 +212,7 @@
         id="auth-password"
         type="password"
         placeholder="Password"
-        autocomplete="new-password"
+        autocomplete="current-password"
         style="
           width:100%;
           padding:14px;
