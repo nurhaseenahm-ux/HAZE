@@ -18,6 +18,7 @@ module.exports = async (req, res) => {
   }
 
   const prompt = req.body?.prompt;
+  const selectedModel = req.body?.model || "flux-schnell";
 
   if (
     typeof prompt !== "string" ||
@@ -29,9 +30,24 @@ module.exports = async (req, res) => {
     });
   }
 
+  // Only allow verified models
+  const FREE_IMAGE_MODELS = {
+    "flux-schnell":
+      "@cf/black-forest-labs/flux-1-schnell"
+  };
+
+  const modelId = FREE_IMAGE_MODELS[selectedModel];
+
+  if (!modelId) {
+    return res.status(400).json({
+      error: "Selected AI model is unavailable."
+    });
+  }
+
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
   const apiToken = process.env.CLOUDFLARE_API_TOKEN;
   const supabaseKey = process.env.SUPABASE_ANON_KEY;
+
   const supabaseUrl =
     "https://pwcddnwjdxsrtijgzwgm.supabase.co";
 
@@ -67,7 +83,7 @@ module.exports = async (req, res) => {
     }
 
     const aiResponse = await fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/@cf/black-forest-labs/flux-1-schnell`,
+      `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${modelId}`,
       {
         method: "POST",
         headers: {
@@ -83,7 +99,12 @@ module.exports = async (req, res) => {
 
     if (!aiResponse.ok) {
       const errorText = await aiResponse.text();
-      console.error("Cloudflare error:", aiResponse.status, errorText);
+
+      console.error(
+        "Cloudflare error:",
+        aiResponse.status,
+        errorText
+      );
 
       return res.status(502).json({
         error: "Image generation service failed."
@@ -100,7 +121,6 @@ module.exports = async (req, res) => {
       imageBase64 = aiData?.result?.image;
 
       if (!imageBase64) {
-        console.error("Cloudflare response missing image.");
         return res.status(502).json({
           error: "Cloudflare did not return an image."
         });
@@ -109,11 +129,13 @@ module.exports = async (req, res) => {
       const imageBuffer = Buffer.from(
         await aiResponse.arrayBuffer()
       );
+
       imageBase64 = imageBuffer.toString("base64");
     }
 
     return res.status(200).json({
-      image: `data:image/jpeg;base64,${imageBase64}`
+      image: `data:image/jpeg;base64,${imageBase64}`,
+      model: selectedModel
     });
 
   } catch (error) {
