@@ -1481,4 +1481,104 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
     clearSidebarProfile();
   }
 })();
+
+
+// ========================================
+// HAZE AI IMAGE STUDIO
+// ========================================
+
+pages["ai-image"] = () => `
+  <section class="studio-page">
+    <div class="page-heading">
+      <span class="eyebrow">HAZE CREATIVE STUDIO</span>
+      <h1>AI Image Studio</h1>
+      <p>Turn your imagination into visuals.</p>
+    </div>
+
+    <div class="studio-panel">
+      <label for="haze-image-prompt">Describe your image</label>
+      <textarea
+        id="haze-image-prompt"
+        rows="5"
+        maxlength="2048"
+        placeholder="Describe the image you want to create..."
+      ></textarea>
+
+      <button id="haze-generate-image" class="primary-button">
+        Generate Image
+      </button>
+
+      <p id="haze-image-status" aria-live="polite"></p>
+
+      <div id="haze-image-result"></div>
+    </div>
+  </section>
+`;
+
+if (view) {
+  view.addEventListener("click", async (event) => {
+    const button = event.target.closest("#haze-generate-image");
+
+    if (!button) return;
+
+    const promptInput = document.getElementById("haze-image-prompt");
+    const status = document.getElementById("haze-image-status");
+    const result = document.getElementById("haze-image-result");
+
+    const prompt = promptInput?.value.trim();
+
+    if (!prompt) {
+      status.textContent = "Please describe your image first.";
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Generating...";
+    status.textContent = "Creating your image. Please wait...";
+    result.innerHTML = "";
+
+    try {
+      const { data: sessionData, error: sessionError } =
+        await supabaseClient.auth.getSession();
+
+      if (sessionError || !sessionData?.session?.access_token) {
+        throw new Error("Please log in to HAZE first.");
+      }
+
+      const response = await fetch("/api/generate-image", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${sessionData.session.access_token}`
+        },
+        body: JSON.stringify({ prompt })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Image generation failed.");
+      }
+
+      if (!data.image) {
+        throw new Error("No image was returned.");
+      }
+
+      const image = document.createElement("img");
+      image.src = data.image;
+      image.alt = "HAZE AI generated image";
+      image.style.width = "100%";
+      image.style.borderRadius = "12px";
+
+      result.appendChild(image);
+      status.textContent = "Image generated successfully.";
+
+    } catch (error) {
+      status.textContent = error.message || "Something went wrong.";
+    } finally {
+      button.disabled = false;
+      button.textContent = "Generate Image";
+    }
+  });
+}
                      
