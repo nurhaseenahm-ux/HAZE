@@ -401,11 +401,15 @@ async function drawScenes() {
     msg(error.message);
   }
 }
+
+
 // ========================================
 // MY PROJECTS
 // ========================================
 
 let editingProjectId = null;
+let editingProjectStudio = null;
+let editingProjectOriginalType = null;
 
 async function drawProjects() {
   const count = document.querySelector('#projects-count');
@@ -421,6 +425,8 @@ async function drawProjects() {
   if (editor) editor.style.display = 'none';
 
   editingProjectId = null;
+  editingProjectStudio = null;
+  editingProjectOriginalType = null;
 
   try {
     const user = await getCurrentUser();
@@ -471,7 +477,6 @@ async function drawProjects() {
     msg('My Projects error: ' + error.message);
   }
 }
-
 
 // ========================================
 // GET ONE PROJECT BELONGING TO CURRENT USER
@@ -618,7 +623,7 @@ async function openProject(projectId) {
 
 
 // ========================================
-// EDIT PROJECT
+// EDIT PROJECT — JSON FALLBACK
 // ========================================
 
 async function startProjectEdit(projectId) {
@@ -628,6 +633,8 @@ async function startProjectEdit(projectId) {
   const details = document.querySelector('#project-details');
 
   editingProjectId = project.id;
+  editingProjectStudio = null;
+  editingProjectOriginalType = project.project_type || null;
 
   document.querySelector('#edit-project-title').value =
     project.title || '';
@@ -648,6 +655,123 @@ async function startProjectEdit(projectId) {
     behavior: 'smooth',
     block: 'start'
   });
+}
+
+
+// ========================================
+// CONTINUE EDITING IN ORIGINAL STUDIO
+// ========================================
+
+async function continueProjectInStudio(projectId) {
+  const project = await getOwnedProject(projectId);
+
+  const content = project.content && typeof project.content === 'object'
+    ? project.content
+    : {};
+
+  const type = project.project_type || '';
+
+  editingProjectId = project.id;
+  editingProjectOriginalType = type;
+
+  if (type === 'Marketing Campaign') {
+    editingProjectStudio = 'marketing';
+    show('marketing');
+
+    document.querySelector('#brand').value = project.title || '';
+    document.querySelector('#audience').value = content.audience || '';
+    document.querySelector('#outcome').value = content.outcome || '';
+
+    document.querySelector('#saveCampaign').textContent =
+      'Update campaign in HAZE';
+
+  } else if (type === 'Storyboard Scene') {
+    editingProjectStudio = 'storyboard';
+    show('storyboard');
+
+    document.querySelector('#project').value = project.title || '';
+    document.querySelector('#scene').value = content.description || '';
+
+    document.querySelector('#addScene').textContent =
+      'Update scene in HAZE';
+
+  } else if (
+    [
+      'Short film',
+      'Vertical micro-drama',
+      'Product advertisement',
+      'Social media campaign'
+    ].includes(type)
+  ) {
+    editingProjectStudio = 'director';
+    show('director');
+
+    document.querySelector('#title').value = project.title || '';
+    document.querySelector('#idea').value = content.idea || '';
+    document.querySelector('#format').value = type;
+
+    document.querySelector('#saveBrief').textContent =
+      'Update brief in HAZE';
+
+  } else {
+    editingProjectStudio = null;
+    editingProjectOriginalType = null;
+
+    await startProjectEdit(projectId);
+    return;
+  }
+
+  msg('Project loaded. Continue editing and save your changes.');
+}
+
+
+// ========================================
+// SAVE NEW OR UPDATE EXISTING STUDIO PROJECT
+// ========================================
+
+async function saveStudioProject({
+  title,
+  projectType,
+  content,
+  studio
+}) {
+  const user = await getCurrentUser();
+  let result;
+
+  if (editingProjectId && editingProjectStudio === studio) {
+    // Update the existing project instead of creating a duplicate.
+    result = await supabaseClient
+      .from('projects')
+      .update({
+        title,
+        project_type: editingProjectOriginalType || projectType,
+        content,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', editingProjectId)
+      .eq('user_id', user.id)
+      .select('id')
+      .single();
+
+  } else {
+    // Create a new project when no existing project is being edited.
+    result = await supabaseClient
+      .from('projects')
+      .insert({
+        user_id: user.id,
+        title,
+        project_type: projectType,
+        content
+      })
+      .select('id')
+      .single();
+  }
+
+  if (result.error) throw result.error;
+
+  editingProjectId = null;
+  editingProjectStudio = null;
+  editingProjectOriginalType = null;
 }
 
 
@@ -677,7 +801,7 @@ async function deleteProject(projectId) {
 
 
 // ========================================
-// SAVE PROJECT EDIT
+// SAVE PROJECT EDIT — JSON FALLBACK
 // ========================================
 
 async function saveProjectChanges() {
@@ -780,11 +904,12 @@ view.addEventListener('click', async event => {
         await openProject(projectId);
       }
 
-      if (
-        action === 'edit' ||
-        action === 'continue-edit'
-      ) {
+      if (action === 'edit') {
         await startProjectEdit(projectId);
+      }
+
+      if (action === 'continue-edit') {
+        await continueProjectInStudio(projectId);
       }
 
       if (action === 'delete') {
@@ -812,7 +937,7 @@ view.addEventListener('click', async event => {
 
   try {
 
-    // SAVE PROJECT EDIT
+    // SAVE PROJECT EDIT — JSON FALLBACK
     if (button.id === 'saveProjectEdit') {
       button.disabled = true;
       button.textContent = 'Saving...';
@@ -830,6 +955,8 @@ view.addEventListener('click', async event => {
     // CANCEL PROJECT EDIT
     if (button.id === 'cancelProjectEdit') {
       editingProjectId = null;
+      editingProjectStudio = null;
+      editingProjectOriginalType = null;
 
       const editor = document.querySelector('#project-editor');
 
@@ -842,7 +969,7 @@ view.addEventListener('click', async event => {
 
 
     // ========================================
-    // DIRECTOR
+    // DIRECTOR — SAVE OR UPDATE BRIEF
     // ========================================
 
     if (button.id === 'saveBrief') {
@@ -863,33 +990,32 @@ view.addEventListener('click', async event => {
       button.disabled = true;
       button.textContent = 'Saving...';
 
-      const user = await getCurrentUser();
+      const isUpdating =
+        Boolean(editingProjectId && editingProjectStudio === 'director');
 
-      const { error } = await supabaseClient
-        .from('projects')
-        .insert({
-          user_id: user.id,
-          title: brief.title,
-          project_type: brief.format,
-          content: {
-            idea: brief.idea
-          }
-        });
+      await saveStudioProject({
+        title: brief.title,
+        projectType: brief.format,
+        content: {
+          idea: brief.idea
+        },
+        studio: 'director'
+      });
 
-      if (error) throw error;
-
-      msg('Creative brief saved to your HAZE account.');
+      msg(isUpdating
+        ? 'Creative brief updated.'
+        : 'Creative brief saved to your HAZE account.');
 
       titleInput.value = '';
       ideaInput.value = '';
-
       button.disabled = false;
       button.textContent = 'Save brief to HAZE';
+      return;
     }
 
 
     // ========================================
-    // STORYBOARD
+    // STORYBOARD — SAVE OR UPDATE SCENE
     // ========================================
 
     if (button.id === 'addScene') {
@@ -906,35 +1032,34 @@ view.addEventListener('click', async event => {
       button.disabled = true;
       button.textContent = 'Saving...';
 
-      const user = await getCurrentUser();
+      const isUpdating =
+        Boolean(editingProjectId && editingProjectStudio === 'storyboard');
 
-      const { error } = await supabaseClient
-        .from('projects')
-        .insert({
-          user_id: user.id,
-          title: projectName,
-          project_type: 'Storyboard Scene',
-          content: {
-            description
-          }
-        });
-
-      if (error) throw error;
+      await saveStudioProject({
+        title: projectName,
+        projectType: 'Storyboard Scene',
+        content: {
+          description
+        },
+        studio: 'storyboard'
+      });
 
       projectInput.value = '';
       sceneInput.value = '';
+      button.disabled = false;
+      button.textContent = 'Save scene to HAZE';
 
       await drawScenes();
 
-      msg('Scene saved to your HAZE account.');
-
-      button.disabled = false;
-      button.textContent = 'Save scene to HAZE';
+      msg(isUpdating
+        ? 'Storyboard scene updated.'
+        : 'Scene saved to your HAZE account.');
+      return;
     }
 
 
     // ========================================
-    // MARKETING
+    // MARKETING — SAVE OR UPDATE CAMPAIGN
     // ========================================
 
     if (button.id === 'saveCampaign') {
@@ -959,30 +1084,29 @@ view.addEventListener('click', async event => {
       button.disabled = true;
       button.textContent = 'Saving...';
 
-      const user = await getCurrentUser();
+      const isUpdating =
+        Boolean(editingProjectId && editingProjectStudio === 'marketing');
 
-      const { error } = await supabaseClient
-        .from('projects')
-        .insert({
-          user_id: user.id,
-          title: campaign.brand,
-          project_type: 'Marketing Campaign',
-          content: {
-            audience: campaign.audience,
-            outcome: campaign.outcome
-          }
-        });
-
-      if (error) throw error;
+      await saveStudioProject({
+        title: campaign.brand,
+        projectType: 'Marketing Campaign',
+        content: {
+          audience: campaign.audience,
+          outcome: campaign.outcome
+        },
+        studio: 'marketing'
+      });
 
       brandInput.value = '';
       audienceInput.value = '';
       outcomeInput.value = '';
-
-      msg('Campaign saved to your HAZE account.');
-
       button.disabled = false;
       button.textContent = 'Save campaign to HAZE';
+
+      msg(isUpdating
+        ? 'Marketing campaign updated.'
+        : 'Campaign saved to your HAZE account.');
+      return;
     }
 
   } catch (error) {
