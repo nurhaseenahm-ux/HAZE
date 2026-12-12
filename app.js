@@ -1495,8 +1495,16 @@ pages["ai-image"] = () => `
       <p>Turn your imagination into visuals.</p>
     </div>
 
-    <div class="studio-panel">
-      <label for="haze-image-prompt">Describe your image</label>
+   <div class="studio-panel">
+
+  <label for="haze-image-model">AI Model</label>
+  <select id="haze-image-model">
+    <option value="flux-schnell">
+      FLUX Schnell
+    </option>
+  </select>
+
+  <label for="haze-image-prompt">Describe your image</label>
       <textarea
         id="haze-image-prompt"
         rows="5"
