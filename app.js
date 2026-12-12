@@ -1581,8 +1581,10 @@ if (view) {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${sessionData.session.access_token}`
         },
-        body: JSON.stringify({ prompt })
-      });
+body: JSON.stringify({
+  prompt,
+  model: document.getElementById("haze-image-model")?.value || "flux-schnell"
+});
 
       const data = await response.json();
 
