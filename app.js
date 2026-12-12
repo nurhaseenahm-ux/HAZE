@@ -238,6 +238,134 @@ const pages = {
 
 
 // ========================================
+// HAZE STUDIO EXPANSION — NEW WORKSPACES
+// ========================================
+
+const newStudioPages = {
+  'ai-image': {
+    number: '01',
+    title: 'AI Image Studio',
+    description: 'Create and refine visual ideas in one creative workspace.',
+    tools: ['Text to Image', 'Image to Image', 'Image Editing', 'Background Removal', 'Upscaling'],
+    status: 'Provider integration required'
+  },
+
+  'ai-video': {
+    number: '02',
+    title: 'AI Video Studio',
+    description: 'Build cinematic videos from creative concepts and visual references.',
+    tools: ['Text to Video', 'Image to Video', 'Video to Video', 'Video Effects', 'Video Editing'],
+    status: 'Provider integration required'
+  },
+
+  'ai-music': {
+    number: '03',
+    title: 'AI Music Studio',
+    description: 'Develop original music concepts and soundtracks.',
+    tools: ['Text to Music', 'Instrumental', 'Soundtrack', 'Music Library'],
+    status: 'Provider integration required'
+  },
+
+  'ai-voice': {
+    number: '04',
+    title: 'AI Voice Studio',
+    description: 'Create voiceovers and speech for creative projects.',
+    tools: ['Text to Speech', 'Voice Selection', 'Voiceover', 'Audio Export'],
+    status: 'Provider integration required'
+  },
+
+  'ai-3d': {
+    number: '05',
+    title: 'AI 3D Studio',
+    description: 'Organize 3D concepts, assets and production workflows.',
+    tools: ['3D Concepts', '3D Assets', 'Model Preview', 'Export Workflow'],
+    status: 'Integration required'
+  },
+
+  character: {
+    number: '06',
+    title: 'Character Studio',
+    description: 'Develop and organize consistent creative characters.',
+    tools: ['Character Profile', 'Appearance Reference', 'Wardrobe', 'Character Library'],
+    status: 'Workspace setup'
+  },
+
+  cinema: {
+    number: '07',
+    title: 'Cinema Studio',
+    description: 'Plan cinematic scenes, camera language and production direction.',
+    tools: ['Camera Setup', 'Lens Selection', 'Lighting', 'Shot Planning', 'Scene Direction'],
+    status: 'Workspace setup'
+  },
+
+  canvas: {
+    number: '08',
+    title: 'Creative Canvas',
+    description: 'Bring creative references, ideas and production notes together.',
+    tools: ['Creative Board', 'Visual References', 'Idea Notes', 'Workflow Planning'],
+    status: 'Workspace setup'
+  },
+
+  community: {
+    number: '09',
+    title: 'HAZE Community',
+    description: 'Discover creative work and connect with other creators.',
+    tools: ['Explore', 'Creator Profiles', 'Publications', 'Saved Works'],
+    status: 'Community integration required'
+  },
+
+  wallet: {
+    number: '10',
+    title: 'HAZE Wallet',
+    description: 'Manage your credits and review your account transactions.',
+    tools: ['Credit Balance', 'Credit Packages', 'Transaction History', 'Usage'],
+    status: 'Wallet integration required'
+  }
+};
+
+Object.entries(newStudioPages).forEach(([pageId, studio]) => {
+  pages[pageId] = () => `
+    <div class="eyebrow">
+      HAZE STUDIO / ${studio.number}
+    </div>
+
+    <div class="hero">
+      <h1>${studio.title}</h1>
+      <p>${studio.description}</p>
+      <span class="pill">${studio.status}</span>
+    </div>
+
+    <div class="head">
+      <div>
+        <h2>Workspace tools</h2>
+        <span class="muted">
+          Your ${studio.title} workspace.
+        </span>
+      </div>
+    </div>
+
+    <div class="grid">
+      ${studio.tools.map((tool, index) => `
+        <article class="tile">
+          <span class="icon">✦</span>
+          <b>${tool}</b>
+          <p>
+            Workspace component ${index + 1}.
+          </p>
+        </article>
+      `).join('')}
+    </div>
+
+    <div class="notice">
+      <strong>Workspace status:</strong>
+      ${studio.status}.
+      Tools will be activated as their functions and integrations are implemented.
+    </div>
+  `;
+});
+
+
+// ========================================
 // NAVIGATION
 // ========================================
 
