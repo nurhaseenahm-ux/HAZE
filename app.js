@@ -448,7 +448,6 @@ async function drawProjects() {
           const created = item.created_at
             ? new Date(item.created_at).toLocaleDateString()
             : 'Date unavailable';
-
           const preview = item.content && typeof item.content === 'object'
             ? Object.values(item.content)
                 .filter(value => typeof value === 'string')
@@ -465,6 +464,7 @@ async function drawProjects() {
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
                 <button class="secondary" data-project-action="open" data-project-id="${esc(item.id)}">Open</button>
                 <button class="primary" data-project-action="edit" data-project-id="${esc(item.id)}">Edit</button>
+                <button class="secondary" data-project-action="duplicate" data-project-id="${esc(item.id)}">Duplicate</button>
                 <button class="secondary" data-project-action="delete" data-project-id="${esc(item.id)}">Delete</button>
               </div>
             </article>
@@ -477,6 +477,7 @@ async function drawProjects() {
     msg('My Projects error: ' + error.message);
   }
 }
+
 
 // ========================================
 // GET ONE PROJECT BELONGING TO CURRENT USER
@@ -801,6 +802,41 @@ async function deleteProject(projectId) {
 
 
 // ========================================
+// DUPLICATE PROJECT
+// ========================================
+
+async function duplicateProject(projectId) {
+  const project = await getOwnedProject(projectId);
+  const user = await getCurrentUser();
+
+  const originalContent = project.content &&
+    typeof project.content === 'object'
+      ? project.content
+      : {};
+
+  // Create a separate copy of the project content
+  const copiedContent = JSON.parse(
+    JSON.stringify(originalContent)
+  );
+
+  const { error } = await supabaseClient
+    .from('projects')
+    .insert({
+      user_id: user.id,
+      title: `${project.title || 'Untitled project'} (Copy)`,
+      project_type: project.project_type,
+      content: copiedContent
+    });
+
+  if (error) throw error;
+
+  msg('Project duplicated successfully.');
+
+  await drawProjects();
+}
+
+
+// ========================================
 // SAVE PROJECT EDIT — JSON FALLBACK
 // ========================================
 
@@ -849,7 +885,6 @@ async function saveProjectChanges() {
 
   await drawProjects();
 }
-
 
 // ========================================
 // NAVIGATION BUTTONS
@@ -914,6 +949,10 @@ view.addEventListener('click', async event => {
 
       if (action === 'delete') {
         await deleteProject(projectId);
+      }
+
+      if (action === 'duplicate') {
+        await duplicateProject(projectId);
       }
 
       if (action === 'close-details') {
@@ -1314,3 +1353,4 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
     clearSidebarProfile();
   }
 })();
+                     
