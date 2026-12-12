@@ -401,8 +401,6 @@ async function drawScenes() {
     msg(error.message);
   }
 }
-
-
 // ========================================
 // MY PROJECTS
 // ========================================
@@ -496,7 +494,7 @@ async function getOwnedProject(projectId) {
 
 
 // ========================================
-// OPEN PROJECT
+// OPEN PROJECT — READ-ONLY PREVIEW
 // ========================================
 
 async function openProject(projectId) {
@@ -513,6 +511,57 @@ async function openProject(projectId) {
 
   details.style.display = 'block';
 
+  const content = project.content && typeof project.content === 'object'
+    ? project.content
+    : {};
+
+  const previewFields = [];
+
+  if (content.idea) {
+    previewFields.push(['Creative idea', content.idea]);
+  }
+
+  if (content.description) {
+    previewFields.push(['Scene description', content.description]);
+  }
+
+  if (content.audience) {
+    previewFields.push(['Target audience', content.audience]);
+  }
+
+  if (content.outcome) {
+    previewFields.push(['Campaign outcome', content.outcome]);
+  }
+
+  // Display other saved fields in a readable format.
+  Object.entries(content).forEach(([key, value]) => {
+    const alreadyShown = [
+      'idea',
+      'description',
+      'audience',
+      'outcome'
+    ].includes(key);
+
+    if (
+      alreadyShown ||
+      value === null ||
+      value === undefined ||
+      value === ''
+    ) {
+      return;
+    }
+
+    const readableKey = key
+      .replace(/[_-]/g, ' ')
+      .replace(/\b\w/g, character => character.toUpperCase());
+
+    const readableValue = typeof value === 'object'
+      ? JSON.stringify(value, null, 2)
+      : String(value);
+
+    previewFields.push([readableKey, readableValue]);
+  });
+
   details.innerHTML = `
     <div class="head">
       <div>
@@ -523,12 +572,41 @@ async function openProject(projectId) {
       <button class="secondary" data-project-action="close-details">Close</button>
     </div>
 
-    <h3>Project content</h3>
+    <h3>Project preview</h3>
 
-    <pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:#17191e;padding:16px;border-radius:12px;">${esc(JSON.stringify(project.content || {}, null, 2))}</pre>
+    <div style="display:grid;gap:14px;margin:18px 0;">
+      ${
+        previewFields.length
+          ? previewFields.map(([label, value]) => `
+              <section style="background:#17191e;padding:16px;border-radius:12px;">
+                <small class="muted">${esc(label)}</small>
+                <p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;">${esc(value)}</p>
+              </section>
+            `).join('')
+          : '<p class="muted">This project does not have previewable text content yet.</p>'
+      }
+    </div>
 
-    <small class="muted">
-      Created: ${esc(project.created_at ? new Date(project.created_at).toLocaleString() : 'Unknown')}
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;">
+      <button
+        class="primary"
+        data-project-action="continue-edit"
+        data-project-id="${esc(project.id)}"
+      >
+        Continue Editing
+      </button>
+
+      <button class="secondary" data-project-action="close-details">
+        Back to projects
+      </button>
+    </div>
+
+    <small class="muted" style="display:block;margin-top:16px;">
+      Created: ${esc(
+        project.created_at
+          ? new Date(project.created_at).toLocaleString()
+          : 'Unknown'
+      )}
     </small>
   `;
 
@@ -551,8 +629,11 @@ async function startProjectEdit(projectId) {
 
   editingProjectId = project.id;
 
-  document.querySelector('#edit-project-title').value = project.title || '';
-  document.querySelector('#edit-project-type').value = project.project_type || '';
+  document.querySelector('#edit-project-title').value =
+    project.title || '';
+
+  document.querySelector('#edit-project-type').value =
+    project.project_type || '';
 
   document.querySelector('#edit-project-content').value =
     JSON.stringify(project.content || {}, null, 2);
@@ -604,8 +685,13 @@ async function saveProjectChanges() {
     throw new Error('No project is selected for editing.');
   }
 
-  const title = document.querySelector('#edit-project-title').value.trim();
-  const contentText = document.querySelector('#edit-project-content').value.trim();
+  const title = document
+    .querySelector('#edit-project-title')
+    .value.trim();
+
+  const contentText = document
+    .querySelector('#edit-project-content')
+    .value.trim();
 
   if (!title) {
     throw new Error('Project title cannot be empty.');
@@ -616,7 +702,9 @@ async function saveProjectChanges() {
   try {
     content = contentText ? JSON.parse(contentText) : {};
   } catch {
-    throw new Error('Project content is not valid JSON. Please check the format.');
+    throw new Error(
+      'Project content is not valid JSON. Please check the format.'
+    );
   }
 
   const user = await getCurrentUser();
@@ -637,6 +725,8 @@ async function saveProjectChanges() {
 
   await drawProjects();
 }
+
+
 // ========================================
 // NAVIGATION BUTTONS
 // ========================================
@@ -644,7 +734,10 @@ async function saveProjectChanges() {
 // Add My Projects to the existing sidebar navigation.
 const navContainer = document.querySelector('#nav');
 
-if (navContainer && !navContainer.querySelector('[data-page="projects"]')) {
+if (
+  navContainer &&
+  !navContainer.querySelector('[data-page="projects"]')
+) {
   const projectsNavButton = document.createElement('button');
 
   projectsNavButton.type = 'button';
@@ -664,7 +757,7 @@ document.querySelector('#nav').addEventListener('click', event => {
 
 
 // ========================================
-// SAVE BUTTONS
+// SAVE BUTTONS & PROJECT ACTIONS
 // ========================================
 
 view.addEventListener('click', async event => {
@@ -687,7 +780,10 @@ view.addEventListener('click', async event => {
         await openProject(projectId);
       }
 
-      if (action === 'edit') {
+      if (
+        action === 'edit' ||
+        action === 'continue-edit'
+      ) {
         await startProjectEdit(projectId);
       }
 
@@ -852,7 +948,11 @@ view.addEventListener('click', async event => {
         outcome: outcomeInput.value.trim()
       };
 
-      if (!campaign.brand || !campaign.audience || !campaign.outcome) {
+      if (
+        !campaign.brand ||
+        !campaign.audience ||
+        !campaign.outcome
+      ) {
         return msg('Complete all campaign fields.');
       }
 
@@ -902,6 +1002,8 @@ view.addEventListener('click', async event => {
 // ========================================
 
 show('overview');
+
+
 // ========================================
 // AUTH ELEMENTS
 // ========================================
