@@ -1,4 +1,3 @@
-
 // ========================================
 // HAZE — SUPABASE CONFIGURATION
 // ========================================
@@ -41,6 +40,7 @@ const pages = {
     <div class="grid">
       ${[
         ['director','✦','Director','Develop concepts, scripts and production plans.'],
+        ['projects','▣','My Projects','Open, edit and manage your saved creative work.'],
         ['creative','▧','Creative Tools','Image, video, characters, voice, music and editing.'],
         ['storyboard','▤','Storyboard','Organize stories into scenes and shots.'],
         ['marketing','◎','Marketing','Campaigns, ad copy and social content planning.']
@@ -57,6 +57,47 @@ const pages = {
       <strong>Workspace status:</strong>
       Account authentication and project database storage are connected.
       AI generation and credit billing still require provider integrations.
+    </div>
+  `,
+
+  projects: () => `
+    <div class="eyebrow">YOUR WORKSPACE / MY PROJECTS</div>
+    <h1>Everything you create, in one place.</h1>
+    <p class="muted">Open, edit or delete projects saved to your HAZE account.</p>
+
+    <div class="head">
+      <h2>Your projects</h2>
+      <span class="pill" id="projects-count">0 PROJECTS</span>
+    </div>
+
+    <div id="projects-list" class="grid">
+      <div class="empty">Loading your projects...</div>
+    </div>
+
+    <div id="project-details" class="panel" style="display:none;margin-top:24px;"></div>
+
+    <div id="project-editor" class="panel" style="display:none;margin-top:24px;">
+      <h2>Edit project</h2>
+
+      <div class="field">
+        <label>PROJECT TITLE</label>
+        <input id="edit-project-title" placeholder="Project title">
+      </div>
+
+      <div class="field">
+        <label>PROJECT TYPE</label>
+        <input id="edit-project-type" disabled>
+      </div>
+
+      <div class="field">
+        <label>PROJECT CONTENT (JSON)</label>
+        <textarea id="edit-project-content" style="min-height:220px;font-family:monospace;"></textarea>
+      </div>
+
+      <button class="primary" id="saveProjectEdit">Save changes</button>
+      <button class="secondary" id="cancelProjectEdit">Cancel</button>
+
+      <p class="muted">Keep the content in valid JSON format.</p>
     </div>
   `,
 
@@ -212,6 +253,10 @@ function show(name) {
   if (name === 'storyboard') {
     drawScenes();
   }
+
+  if (name === 'projects') {
+    drawProjects();
+  }
 }
 
 
@@ -359,8 +404,255 @@ async function drawScenes() {
 
 
 // ========================================
+// MY PROJECTS
+// ========================================
+
+let editingProjectId = null;
+
+async function drawProjects() {
+  const count = document.querySelector('#projects-count');
+  const container = document.querySelector('#projects-list');
+  const details = document.querySelector('#project-details');
+  const editor = document.querySelector('#project-editor');
+
+  if (!count || !container) return;
+
+  container.innerHTML = '<div class="empty">Loading your projects...</div>';
+
+  if (details) details.style.display = 'none';
+  if (editor) editor.style.display = 'none';
+
+  editingProjectId = null;
+
+  try {
+    const user = await getCurrentUser();
+
+    const { data, error } = await supabaseClient
+      .from('projects')
+      .select('id, user_id, title, project_type, content, created_at, updated_at')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+
+    const projects = data || [];
+
+    count.textContent = `${projects.length} PROJECT${projects.length === 1 ? '' : 'S'}`;
+
+    container.innerHTML = projects.length
+      ? projects.map(item => {
+          const created = item.created_at
+            ? new Date(item.created_at).toLocaleDateString()
+            : 'Date unavailable';
+
+          const preview = item.content && typeof item.content === 'object'
+            ? Object.values(item.content)
+                .filter(value => typeof value === 'string')
+                .join(' · ')
+            : '';
+
+          return `
+            <article class="tile">
+              <span class="pill">${esc(item.project_type || 'Project')}</span>
+              <b>${esc(item.title || 'Untitled project')}</b>
+              <p>${esc(preview.slice(0, 150) || 'No text preview available.')}</p>
+              <small class="muted">Created ${esc(created)}</small>
+
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+                <button class="secondary" data-project-action="open" data-project-id="${esc(item.id)}">Open</button>
+                <button class="primary" data-project-action="edit" data-project-id="${esc(item.id)}">Edit</button>
+                <button class="secondary" data-project-action="delete" data-project-id="${esc(item.id)}">Delete</button>
+              </div>
+            </article>
+          `;
+        }).join('')
+      : '<div class="empty">No projects yet. Save a brief, scene or campaign and it will appear here.</div>';
+
+  } catch (error) {
+    container.innerHTML = '<div class="empty">Could not load your projects.</div>';
+    msg('My Projects error: ' + error.message);
+  }
+}
+
+
+// ========================================
+// GET ONE PROJECT BELONGING TO CURRENT USER
+// ========================================
+
+async function getOwnedProject(projectId) {
+  const user = await getCurrentUser();
+
+  const { data, error } = await supabaseClient
+    .from('projects')
+    .select('id, user_id, title, project_type, content, created_at, updated_at')
+    .eq('id', projectId)
+    .eq('user_id', user.id)
+    .single();
+
+  if (error) throw error;
+
+  return data;
+}
+
+
+// ========================================
+// OPEN PROJECT
+// ========================================
+
+async function openProject(projectId) {
+  const project = await getOwnedProject(projectId);
+
+  const details = document.querySelector('#project-details');
+  const editor = document.querySelector('#project-editor');
+
+  if (!details) return;
+
+  if (editor) {
+    editor.style.display = 'none';
+  }
+
+  details.style.display = 'block';
+
+  details.innerHTML = `
+    <div class="head">
+      <div>
+        <span class="pill">${esc(project.project_type || 'Project')}</span>
+        <h2>${esc(project.title || 'Untitled project')}</h2>
+      </div>
+
+      <button class="secondary" data-project-action="close-details">Close</button>
+    </div>
+
+    <h3>Project content</h3>
+
+    <pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:#17191e;padding:16px;border-radius:12px;">${esc(JSON.stringify(project.content || {}, null, 2))}</pre>
+
+    <small class="muted">
+      Created: ${esc(project.created_at ? new Date(project.created_at).toLocaleString() : 'Unknown')}
+    </small>
+  `;
+
+  details.scrollIntoView({
+    behavior: 'smooth',
+    block: 'start'
+  });
+}
+
+
+// ========================================
+// EDIT PROJECT
+// ========================================
+
+async function startProjectEdit(projectId) {
+  const project = await getOwnedProject(projectId);
+
+  const editor = document.querySelector('#project-editor');
+  const details = document.querySelector('#project-details');
+
+  editingProjectId = project.id;
+
+  document.querySelector('#edit-project-title').value = project.title || '';
+  document.querySelector('#edit-project-type').value = project.project_type || '';
+
+  document.querySelector('#edit-project-content').value =
+    JSON.stringify(project.content || {}, null, 2);
+
+  if (details) {
+    details.style.display = 'none';
+  }
+
+  editor.style.display = 'block';
+
+  editor.scrollIntoView({
+    behavior: 'smooth',
+    block: 'start'
+  });
+}
+
+
+// ========================================
+// DELETE PROJECT
+// ========================================
+
+async function deleteProject(projectId) {
+  if (!confirm('Delete this project permanently? This cannot be undone.')) {
+    return;
+  }
+
+  const user = await getCurrentUser();
+
+  const { error } = await supabaseClient
+    .from('projects')
+    .delete()
+    .eq('id', projectId)
+    .eq('user_id', user.id);
+
+  if (error) throw error;
+
+  msg('Project deleted.');
+
+  await drawProjects();
+}
+
+
+// ========================================
+// SAVE PROJECT EDIT
+// ========================================
+
+async function saveProjectChanges() {
+  if (!editingProjectId) {
+    throw new Error('No project is selected for editing.');
+  }
+
+  const title = document.querySelector('#edit-project-title').value.trim();
+  const contentText = document.querySelector('#edit-project-content').value.trim();
+
+  if (!title) {
+    throw new Error('Project title cannot be empty.');
+  }
+
+  let content;
+
+  try {
+    content = contentText ? JSON.parse(contentText) : {};
+  } catch {
+    throw new Error('Project content is not valid JSON. Please check the format.');
+  }
+
+  const user = await getCurrentUser();
+
+  const { error } = await supabaseClient
+    .from('projects')
+    .update({
+      title,
+      content,
+      updated_at: new Date().toISOString()
+    })
+    .eq('id', editingProjectId)
+    .eq('user_id', user.id);
+
+  if (error) throw error;
+
+  msg('Project changes saved.');
+
+  await drawProjects();
+}
+// ========================================
 // NAVIGATION BUTTONS
 // ========================================
+
+// Add My Projects to the existing sidebar navigation.
+const navContainer = document.querySelector('#nav');
+
+if (navContainer && !navContainer.querySelector('[data-page="projects"]')) {
+  const projectsNavButton = document.createElement('button');
+
+  projectsNavButton.type = 'button';
+  projectsNavButton.dataset.page = 'projects';
+  projectsNavButton.textContent = 'My Projects';
+
+  navContainer.appendChild(projectsNavButton);
+}
 
 document.querySelector('#nav').addEventListener('click', event => {
   const button = event.target.closest('[data-page]');
@@ -383,13 +675,80 @@ view.addEventListener('click', async event => {
     return;
   }
 
+  // MY PROJECTS ACTIONS
+  const projectAction = event.target.closest('[data-project-action]');
+
+  if (projectAction) {
+    const action = projectAction.dataset.projectAction;
+    const projectId = projectAction.dataset.projectId;
+
+    try {
+      if (action === 'open') {
+        await openProject(projectId);
+      }
+
+      if (action === 'edit') {
+        await startProjectEdit(projectId);
+      }
+
+      if (action === 'delete') {
+        await deleteProject(projectId);
+      }
+
+      if (action === 'close-details') {
+        const details = document.querySelector('#project-details');
+
+        if (details) {
+          details.style.display = 'none';
+        }
+      }
+
+    } catch (error) {
+      msg('Project action failed: ' + error.message);
+    }
+
+    return;
+  }
+
   const button = event.target.closest('button');
 
   if (!button) return;
 
   try {
 
+    // SAVE PROJECT EDIT
+    if (button.id === 'saveProjectEdit') {
+      button.disabled = true;
+      button.textContent = 'Saving...';
+
+      try {
+        await saveProjectChanges();
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Save changes';
+      }
+
+      return;
+    }
+
+    // CANCEL PROJECT EDIT
+    if (button.id === 'cancelProjectEdit') {
+      editingProjectId = null;
+
+      const editor = document.querySelector('#project-editor');
+
+      if (editor) {
+        editor.style.display = 'none';
+      }
+
+      return;
+    }
+
+
+    // ========================================
     // DIRECTOR
+    // ========================================
+
     if (button.id === 'saveBrief') {
       const titleInput = document.querySelector('#title');
       const ideaInput = document.querySelector('#idea');
@@ -416,7 +775,9 @@ view.addEventListener('click', async event => {
           user_id: user.id,
           title: brief.title,
           project_type: brief.format,
-          content: { idea: brief.idea }
+          content: {
+            idea: brief.idea
+          }
         });
 
       if (error) throw error;
@@ -431,7 +792,10 @@ view.addEventListener('click', async event => {
     }
 
 
+    // ========================================
     // STORYBOARD
+    // ========================================
+
     if (button.id === 'addScene') {
       const projectInput = document.querySelector('#project');
       const sceneInput = document.querySelector('#scene');
@@ -454,7 +818,9 @@ view.addEventListener('click', async event => {
           user_id: user.id,
           title: projectName,
           project_type: 'Storyboard Scene',
-          content: { description }
+          content: {
+            description
+          }
         });
 
       if (error) throw error;
@@ -471,7 +837,10 @@ view.addEventListener('click', async event => {
     }
 
 
+    // ========================================
     // MARKETING
+    // ========================================
+
     if (button.id === 'saveCampaign') {
       const brandInput = document.querySelector('#brand');
       const audienceInput = document.querySelector('#audience');
@@ -533,8 +902,6 @@ view.addEventListener('click', async event => {
 // ========================================
 
 show('overview');
-
-
 // ========================================
 // AUTH ELEMENTS
 // ========================================
