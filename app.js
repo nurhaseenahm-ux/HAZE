@@ -349,9 +349,7 @@ Object.entries(newStudioPages).forEach(([pageId, studio]) => {
         <article class="tile">
           <span class="icon">✦</span>
           <b>${tool}</b>
-          <p>
-            Workspace component ${index + 1}.
-          </p>
+          <p>Workspace component ${index + 1}.</p>
         </article>
       `).join('')}
     </div>
@@ -363,7 +361,6 @@ Object.entries(newStudioPages).forEach(([pageId, studio]) => {
     </div>
   `;
 });
-
 
 // ========================================
 // NAVIGATION
@@ -1014,6 +1011,7 @@ async function saveProjectChanges() {
   await drawProjects();
 }
 
+
 // ========================================
 // NAVIGATION BUTTONS
 // ========================================
@@ -1199,7 +1197,7 @@ view.addEventListener('click', async event => {
       button.disabled = true;
       button.textContent = 'Saving...';
 
-      const isUpdating =
+          const isUpdating =
         Boolean(editingProjectId && editingProjectStudio === 'storyboard');
 
       await saveStudioProject({
@@ -1495,16 +1493,14 @@ pages["ai-image"] = () => `
       <p>Turn your imagination into visuals.</p>
     </div>
 
-   <div class="studio-panel">
+    <div class="studio-panel">
 
-  <label for="haze-image-model">AI Model</label>
-  <select id="haze-image-model">
-    <option value="flux-schnell">
-      FLUX Schnell
-    </option>
-  </select>
+      <label for="haze-image-model">AI Model</label>
+      <select id="haze-image-model">
+        <option value="flux-schnell">FLUX Schnell</option>
+      </select>
 
-  <label for="haze-image-prompt">Describe your image</label>
+      <label for="haze-image-prompt">Describe your image</label>
       <textarea
         id="haze-image-prompt"
         rows="5"
@@ -1512,28 +1508,28 @@ pages["ai-image"] = () => `
         placeholder="Describe the image you want to create..."
       ></textarea>
 
-<div class="studio-panel" style="margin-top:20px;">
-  <label style="display:block; margin-bottom:12px;">
-    Image Size & Resolution
-  </label>
+      <div class="studio-panel" style="margin-top:20px;">
+        <label style="display:block; margin-bottom:12px;">
+          Image Size & Resolution
+        </label>
 
-  <div style="
-    padding:16px;
-    border:1px solid #343B41;
-    border-radius:12px;
-    background:#171B1F;
-  ">
-    <strong style="display:block; margin-bottom:8px;">
-      FLUX Schnell — Default Size
-    </strong>
+        <div style="
+          padding:16px;
+          border:1px solid #343B41;
+          border-radius:12px;
+          background:#171B1F;
+        ">
+          <strong style="display:block; margin-bottom:8px;">
+            FLUX Schnell — Default Size
+          </strong>
 
-    <p style="margin:0; color:#929BA2; font-size:13px;">
-      This model uses its default output dimensions.
-      Custom resolution and aspect ratio are unavailable.
-    </p>
-  </div>
-</div>
-      
+          <p style="margin:0; color:#929BA2; font-size:13px;">
+            This model uses its default output dimensions.
+            Custom resolution and aspect ratio are unavailable.
+          </p>
+        </div>
+      </div>
+
       <button id="haze-generate-image" class="primary-button">
         Generate Image
       </button>
@@ -1581,10 +1577,11 @@ if (view) {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${sessionData.session.access_token}`
         },
-body: JSON.stringify({
-  prompt,
-  model: document.getElementById("haze-image-model")?.value || "flux-schnell"
-});
+        body: JSON.stringify({
+          prompt,
+          model: document.getElementById("haze-image-model")?.value || "flux-schnell"
+        })
+      });
 
       const data = await response.json();
 
@@ -1613,4 +1610,3 @@ body: JSON.stringify({
     }
   });
 }
-                     
