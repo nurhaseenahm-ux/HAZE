@@ -1504,6 +1504,15 @@ pages["ai-image"] = () => `
         placeholder="Describe the image you want to create..."
       ></textarea>
 
+<div class="image-settings">
+  <label>Image Size & Resolution</label>
+  <p>Model default</p>
+  <small>
+    FLUX Schnell uses its default output dimensions.
+    Custom resolution and aspect ratio are not supported.
+  </small>
+</div>
+
       <button id="haze-generate-image" class="primary-button">
         Generate Image
       </button>
