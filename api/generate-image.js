@@ -31,10 +31,11 @@ module.exports = async (req, res) => {
 
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
   const apiToken = process.env.CLOUDFLARE_API_TOKEN;
+  const supabaseKey = process.env.SUPABASE_ANON_KEY;
   const supabaseUrl =
     "https://pwcddnwjdxsrtijgzwgm.supabase.co";
 
-  if (!accountId || !apiToken) {
+  if (!accountId || !apiToken || !supabaseKey) {
     return res.status(500).json({
       error: "AI service configuration is missing."
     });
@@ -45,7 +46,7 @@ module.exports = async (req, res) => {
       `${supabaseUrl}/auth/v1/user`,
       {
         headers: {
-          "apikey": process.env.SUPABASE_ANON_KEY,
+          "apikey": supabaseKey,
           "Authorization": `Bearer ${accessToken}`
         }
       }
@@ -81,19 +82,38 @@ module.exports = async (req, res) => {
     );
 
     if (!aiResponse.ok) {
-      console.error("Cloudflare status:", aiResponse.status);
+      const errorText = await aiResponse.text();
+      console.error("Cloudflare error:", aiResponse.status, errorText);
 
       return res.status(502).json({
         error: "Image generation service failed."
       });
     }
 
-    const imageBuffer = Buffer.from(
-      await aiResponse.arrayBuffer()
-    );
+    const contentType =
+      aiResponse.headers.get("content-type") || "";
+
+    let imageBase64;
+
+    if (contentType.includes("application/json")) {
+      const aiData = await aiResponse.json();
+      imageBase64 = aiData?.result?.image;
+
+      if (!imageBase64) {
+        console.error("Cloudflare response missing image.");
+        return res.status(502).json({
+          error: "Cloudflare did not return an image."
+        });
+      }
+    } else {
+      const imageBuffer = Buffer.from(
+        await aiResponse.arrayBuffer()
+      );
+      imageBase64 = imageBuffer.toString("base64");
+    }
 
     return res.status(200).json({
-      image: `data:image/png;base64,${imageBuffer.toString("base64")}`
+      image: `data:image/jpeg;base64,${imageBase64}`
     });
 
   } catch (error) {
