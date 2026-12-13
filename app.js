@@ -536,6 +536,7 @@ let editingProjectId = null;
 let editingProjectStudio = null;
 let editingProjectOriginalType = null;
 
+
 async function drawProjects() {
   const count = document.querySelector('#projects-count');
   const container = document.querySelector('#projects-list');
@@ -568,33 +569,62 @@ async function drawProjects() {
 
     count.textContent = `${projects.length} PROJECT${projects.length === 1 ? '' : 'S'}`;
 
-    container.innerHTML = projects.length
-      ? projects.map(item => {
-          const created = item.created_at
-            ? new Date(item.created_at).toLocaleDateString()
-            : 'Date unavailable';
-          const preview = item.content && typeof item.content === 'object'
-            ? Object.values(item.content)
-                .filter(value => typeof value === 'string')
-                .join(' · ')
-            : '';
+    const projectCards = await Promise.all(projects.map(async item => {
+      const created = item.created_at
+        ? new Date(item.created_at).toLocaleDateString()
+        : 'Date unavailable';
 
-          return `
-            <article class="tile">
-              <span class="pill">${esc(item.project_type || 'Project')}</span>
-              <b>${esc(item.title || 'Untitled project')}</b>
-              <p>${esc(preview.slice(0, 150) || 'No text preview available.')}</p>
-              <small class="muted">Created ${esc(created)}</small>
+      const content = item.content && typeof item.content === 'object'
+        ? item.content
+        : {};
 
-              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
-                <button class="secondary" data-project-action="open" data-project-id="${esc(item.id)}">Open</button>
-                <button class="primary" data-project-action="edit" data-project-id="${esc(item.id)}">Edit</button>
-                <button class="secondary" data-project-action="duplicate" data-project-id="${esc(item.id)}">Duplicate</button>
-                <button class="secondary" data-project-action="delete" data-project-id="${esc(item.id)}">Delete</button>
-              </div>
-            </article>
-          `;
-        }).join('')
+      const preview = Object.entries(content)
+        .filter(([key, value]) =>
+          !['image_path', 'image_bucket'].includes(key) &&
+          typeof value === 'string'
+        )
+        .map(([, value]) => value)
+        .join(' · ');
+
+      let thumbnailUrl = '';
+
+      if (content.image_path) {
+        const { data: signedImage } = await supabaseClient.storage
+          .from(content.image_bucket || 'haze-media')
+          .createSignedUrl(content.image_path, 3600);
+
+        thumbnailUrl = signedImage?.signedUrl || '';
+      }
+
+      return `
+        <article class="tile">
+          <span class="pill">${esc(item.project_type || 'Project')}</span>
+          <b>${esc(item.title || 'Untitled project')}</b>
+
+          ${thumbnailUrl ? `
+            <img src="${esc(thumbnailUrl)}"
+              alt="${esc(item.title || 'AI Image')}"
+              loading="lazy"
+              style="width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:10px;margin-top:12px;">
+          ` : ''}
+
+          <p>${esc(preview.slice(0, 150) ||
+            (thumbnailUrl ? 'Generated AI image' : 'No text preview available.'))}</p>
+
+          <small class="muted">Created ${esc(created)}</small>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+            <button class="secondary" data-project-action="open" data-project-id="${esc(item.id)}">Open</button>
+            <button class="primary" data-project-action="edit" data-project-id="${esc(item.id)}">Edit</button>
+            <button class="secondary" data-project-action="duplicate" data-project-id="${esc(item.id)}">Duplicate</button>
+            <button class="secondary" data-project-action="delete" data-project-id="${esc(item.id)}">Delete</button>
+          </div>
+        </article>
+      `;
+    }));
+
+    container.innerHTML = projectCards.length
+      ? projectCards.join('')
       : '<div class="empty">No projects yet. Save a brief, scene or campaign and it will appear here.</div>';
 
   } catch (error) {
@@ -628,6 +658,7 @@ async function getOwnedProject(projectId) {
 // OPEN PROJECT — READ-ONLY PREVIEW
 // ========================================
 
+
 async function openProject(projectId) {
   const project = await getOwnedProject(projectId);
 
@@ -636,9 +667,7 @@ async function openProject(projectId) {
 
   if (!details) return;
 
-  if (editor) {
-    editor.style.display = 'none';
-  }
+  if (editor) editor.style.display = 'none';
 
   details.style.display = 'block';
 
@@ -646,39 +675,33 @@ async function openProject(projectId) {
     ? project.content
     : {};
 
+  let projectImageUrl = '';
+
+  if (content.image_path) {
+    const { data: signedImage, error: imageUrlError } =
+      await supabaseClient.storage
+        .from(content.image_bucket || 'haze-media')
+        .createSignedUrl(content.image_path, 3600);
+
+    if (imageUrlError) throw imageUrlError;
+
+    projectImageUrl = signedImage?.signedUrl || '';
+  }
+
   const previewFields = [];
 
-  if (content.idea) {
-    previewFields.push(['Creative idea', content.idea]);
-  }
+  if (content.idea) previewFields.push(['Creative idea', content.idea]);
+  if (content.description) previewFields.push(['Scene description', content.description]);
+  if (content.audience) previewFields.push(['Target audience', content.audience]);
+  if (content.outcome) previewFields.push(['Campaign outcome', content.outcome]);
 
-  if (content.description) {
-    previewFields.push(['Scene description', content.description]);
-  }
-
-  if (content.audience) {
-    previewFields.push(['Target audience', content.audience]);
-  }
-
-  if (content.outcome) {
-    previewFields.push(['Campaign outcome', content.outcome]);
-  }
-
-  // Display other saved fields in a readable format.
   Object.entries(content).forEach(([key, value]) => {
     const alreadyShown = [
-      'idea',
-      'description',
-      'audience',
-      'outcome'
+      'idea', 'description', 'audience', 'outcome',
+      'image_path', 'image_bucket'
     ].includes(key);
 
-    if (
-      alreadyShown ||
-      value === null ||
-      value === undefined ||
-      value === ''
-    ) {
+    if (alreadyShown || value === null || value === undefined || value === '') {
       return;
     }
 
@@ -699,9 +722,14 @@ async function openProject(projectId) {
         <span class="pill">${esc(project.project_type || 'Project')}</span>
         <h2>${esc(project.title || 'Untitled project')}</h2>
       </div>
-
       <button class="secondary" data-project-action="close-details">Close</button>
     </div>
+
+    ${projectImageUrl ? `
+      <img src="${esc(projectImageUrl)}"
+        alt="${esc(project.title || 'HAZE AI Image')}"
+        style="display:block;width:100%;max-width:760px;border-radius:14px;margin:16px 0;">
+    ` : ''}
 
     <h3>Project preview</h3>
 
@@ -719,25 +747,20 @@ async function openProject(projectId) {
     </div>
 
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;">
-      <button
-        class="primary"
+      <button class="primary"
         data-project-action="continue-edit"
-        data-project-id="${esc(project.id)}"
-      >
+        data-project-id="${esc(project.id)}">
         Continue Editing
       </button>
-
       <button class="secondary" data-project-action="close-details">
         Back to projects
       </button>
     </div>
 
     <small class="muted" style="display:block;margin-top:16px;">
-      Created: ${esc(
-        project.created_at
-          ? new Date(project.created_at).toLocaleString()
-          : 'Unknown'
-      )}
+      Created: ${esc(project.created_at
+        ? new Date(project.created_at).toLocaleString()
+        : 'Unknown')}
     </small>
   `;
 
@@ -1541,6 +1564,7 @@ pages["ai-image"] = () => `
   </section>
 `;
 
+
 if (view) {
   view.addEventListener("click", async (event) => {
     const button = event.target.closest("#haze-generate-image");
@@ -1563,6 +1587,9 @@ if (view) {
     status.textContent = "Creating your image. Please wait...";
     result.innerHTML = "";
 
+    let uploadedImagePath = null;
+let projectSaved = false;
+
     try {
       const { data: sessionData, error: sessionError } =
         await supabaseClient.auth.getSession();
@@ -1571,16 +1598,16 @@ if (view) {
         throw new Error("Please log in to HAZE first.");
       }
 
+      const model =
+        document.getElementById("haze-image-model")?.value || "flux-schnell";
+
       const response = await fetch("/api/generate-image", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${sessionData.session.access_token}`
         },
-        body: JSON.stringify({
-          prompt,
-          model: document.getElementById("haze-image-model")?.value || "flux-schnell"
-        })
+        body: JSON.stringify({ prompt, model })
       });
 
       const data = await response.json();
@@ -1593,17 +1620,72 @@ if (view) {
         throw new Error("No image was returned.");
       }
 
+      status.textContent = "Image generated. Saving to My Projects...";
+
+      const imageBlob = await fetch(data.image).then(res => res.blob());
+      const extension = imageBlob.type === "image/png" ? "png" : "jpg";
+
+      const user = await getCurrentUser();
+
+      uploadedImagePath =
+        `${user.id}/ai-images/${crypto.randomUUID()}.${extension}`;
+
+      const { error: uploadError } = await supabaseClient.storage
+        .from("haze-media")
+        .upload(uploadedImagePath, imageBlob, {
+          contentType: imageBlob.type || "image/jpeg",
+          upsert: false
+        });
+
+      if (uploadError) throw uploadError;
+
+      const projectTitle = prompt.length > 60
+        ? `${prompt.slice(0, 57)}...`
+        : prompt;
+
+      const { error: saveError } = await supabaseClient
+        .from("projects")
+        .insert({
+          user_id: user.id,
+          title: projectTitle,
+          project_type: "AI Image",
+          content: {
+            prompt,
+            model,
+            image_bucket: "haze-media",
+            image_path: uploadedImagePath
+          }
+        });
+
+      if (saveError) throw saveError;
+      projectSaved = true;
+
+      const { data: signedImage, error: signedUrlError } =
+        await supabaseClient.storage
+          .from("haze-media")
+          .createSignedUrl(uploadedImagePath, 3600);
+
+      if (signedUrlError) throw signedUrlError;
+
       const image = document.createElement("img");
-      image.src = data.image;
+      image.src = signedImage.signedUrl;
       image.alt = "HAZE AI generated image";
       image.style.width = "100%";
       image.style.borderRadius = "12px";
 
       result.appendChild(image);
-      status.textContent = "Image generated successfully.";
+
+      status.textContent = "Image generated and saved to My Projects.";
 
     } catch (error) {
+     if (uploadedImagePath && !projectSaved) {
+  await supabaseClient.storage
+    .from("haze-media")
+    .remove([uploadedImagePath]);
+}
+
       status.textContent = error.message || "Something went wrong.";
+
     } finally {
       button.disabled = false;
       button.textContent = "Generate Image";
