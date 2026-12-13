@@ -429,3 +429,32 @@ footer {
     gap: 8px;
   }
 }
+
+/* HAZE MY PROJECTS - CARD UPGRADE */
+
+#projects-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+
+#projects-list .tile {
+  display: flex;
+  flex-direction: column;
+  min-height: 360px;
+  padding: 18px;
+  border: 1px solid #343B41;
+  border-radius: 16px;
+  background: #171B1F;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+#projects-list .tile:hover {
+  border-color: #E8753D;
+  transform: translateY(-3px);
+}
+
+#projects-list .tile > div:last-child {
+  margin-top: auto;
+}
