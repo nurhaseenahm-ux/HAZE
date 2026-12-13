@@ -615,7 +615,6 @@ async function drawProjects() {
 
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
             <button class="secondary" data-project-action="open" data-project-id="${esc(item.id)}">Open</button>
-            <button class="primary" data-project-action="edit" data-project-id="${esc(item.id)}">Edit</button>
             <button class="secondary" data-project-action="duplicate" data-project-id="${esc(item.id)}">Duplicate</button>
             <button class="secondary" data-project-action="delete" data-project-id="${esc(item.id)}">Delete</button>
           </div>
