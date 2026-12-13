@@ -81,7 +81,13 @@ const pages = {
   >
 </div>
 
-    <div id="projects-list" class="grid">
+<div class="field" style="margin:12px 0 18px;">
+  <select id="project-category" style="width:100%;">
+    <option value="all">All Categories</option>
+  </select>
+</div>
+
+<div id="projects-list" class="grid">
       <div class="empty">Loading your projects...</div>
     </div>
 
@@ -548,10 +554,12 @@ let editingProjectStudio = null;
 let editingProjectOriginalType = null;
 
 
+
 async function drawProjects() {
   const count = document.querySelector('#projects-count');
   const container = document.querySelector('#projects-list');
   const searchBar = document.querySelector('#project-search');
+  const categoryFilter = document.querySelector('#project-category');
   const details = document.querySelector('#project-details');
   const editor = document.querySelector('#project-editor');
 
@@ -580,6 +588,20 @@ async function drawProjects() {
     const projects = data || [];
 
     count.textContent = `${projects.length} PROJECT${projects.length === 1 ? '' : 'S'}`;
+
+    // Populate categories automatically
+    if (categoryFilter) {
+      const categories = [...new Set(
+        projects.map(item => item.project_type || 'Project')
+      )].sort();
+
+      categoryFilter.innerHTML = `
+        <option value="all">All Categories</option>
+        ${categories.map(category => `
+          <option value="${esc(category)}">${esc(category)}</option>
+        `).join('')}
+      `;
+    }
 
     async function renderProjectCards(items) {
       const projectCards = await Promise.all(items.map(async item => {
@@ -638,27 +660,37 @@ async function drawProjects() {
       if (projectCards.length) {
         container.innerHTML = projectCards.join('');
       } else {
-        container.innerHTML = items.length
+        container.innerHTML = projects.length
           ? '<div class="empty">No matching projects found.</div>'
           : '<div class="empty">No projects yet. Save a brief, scene or campaign and it will appear here.</div>';
       }
     }
 
-    await renderProjectCards(projects);
+    async function applyProjectFilters() {
+      const keyword = searchBar?.value.toLowerCase().trim() || '';
+      const selectedCategory = categoryFilter?.value || 'all';
+
+      const filteredProjects = projects.filter(item => {
+        const title = (item.title || 'Untitled project').toLowerCase();
+        const matchesSearch = title.includes(keyword);
+        const matchesCategory = selectedCategory === 'all' ||
+          (item.project_type || 'Project') === selectedCategory;
+
+        return matchesSearch && matchesCategory;
+      });
+
+      await renderProjectCards(filteredProjects);
+    }
 
     if (searchBar) {
-      searchBar.oninput = async () => {
-        const keyword = searchBar.value.toLowerCase().trim();
-
-        const filteredProjects = projects.filter(item =>
-          (item.title || 'Untitled project')
-            .toLowerCase()
-            .includes(keyword)
-        );
-
-        await renderProjectCards(filteredProjects);
-      };
+      searchBar.oninput = applyProjectFilters;
     }
+
+    if (categoryFilter) {
+      categoryFilter.onchange = applyProjectFilters;
+    }
+
+    await applyProjectFilters();
 
   } catch (error) {
     container.innerHTML = '<div class="empty">Could not load your projects.</div>';
