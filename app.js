@@ -65,10 +65,21 @@ const pages = {
     <h1>Everything you create, in one place.</h1>
     <p class="muted">Open, edit or delete projects saved to your HAZE account.</p>
 
-    <div class="head">
-      <h2>Your projects</h2>
-      <span class="pill" id="projects-count">0 PROJECTS</span>
-    </div>
+   <div class="head">
+  <div>
+    <h2>Your projects</h2>
+    <span class="pill" id="projects-count">0 PROJECTS</span>
+  </div>
+</div>
+
+<div class="field" style="margin:18px 0;">
+  <input
+    id="project-search"
+    type="search"
+    placeholder="Search your projects..."
+    autocomplete="off"
+  >
+</div>
 
     <div id="projects-list" class="grid">
       <div class="empty">Loading your projects...</div>
@@ -540,6 +551,7 @@ let editingProjectOriginalType = null;
 async function drawProjects() {
   const count = document.querySelector('#projects-count');
   const container = document.querySelector('#projects-list');
+  const searchBar = document.querySelector('#project-search');
   const details = document.querySelector('#project-details');
   const editor = document.querySelector('#project-editor');
 
@@ -569,62 +581,84 @@ async function drawProjects() {
 
     count.textContent = `${projects.length} PROJECT${projects.length === 1 ? '' : 'S'}`;
 
-    const projectCards = await Promise.all(projects.map(async item => {
-      const created = item.created_at
-        ? new Date(item.created_at).toLocaleDateString()
-        : 'Date unavailable';
+    async function renderProjectCards(items) {
+      const projectCards = await Promise.all(items.map(async item => {
+        const created = item.created_at
+          ? new Date(item.created_at).toLocaleDateString()
+          : 'Date unavailable';
 
-      const content = item.content && typeof item.content === 'object'
-        ? item.content
-        : {};
+        const content = item.content && typeof item.content === 'object'
+          ? item.content
+          : {};
 
-      const preview = Object.entries(content)
-        .filter(([key, value]) =>
-          !['image_path', 'image_bucket'].includes(key) &&
-          typeof value === 'string'
-        )
-        .map(([, value]) => value)
-        .join(' · ');
+        const preview = Object.entries(content)
+          .filter(([key, value]) =>
+            !['image_path', 'image_bucket'].includes(key) &&
+            typeof value === 'string'
+          )
+          .map(([, value]) => value)
+          .join(' · ');
 
-      let thumbnailUrl = '';
+        let thumbnailUrl = '';
 
-      if (content.image_path) {
-        const { data: signedImage } = await supabaseClient.storage
-          .from(content.image_bucket || 'haze-media')
-          .createSignedUrl(content.image_path, 3600);
+        if (content.image_path) {
+          const { data: signedImage } = await supabaseClient.storage
+            .from(content.image_bucket || 'haze-media')
+            .createSignedUrl(content.image_path, 3600);
 
-        thumbnailUrl = signedImage?.signedUrl || '';
+          thumbnailUrl = signedImage?.signedUrl || '';
+        }
+
+        return `
+          <article class="tile">
+            <span class="pill">${esc(item.project_type || 'Project')}</span>
+            <b>${esc(item.title || 'Untitled project')}</b>
+
+            ${thumbnailUrl ? `
+              <img src="${esc(thumbnailUrl)}"
+                alt="${esc(item.title || 'AI Image')}"
+                loading="lazy"
+                style="width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:10px;margin-top:12px;">
+            ` : ''}
+
+            <p>${esc(preview.slice(0, 150) ||
+              (thumbnailUrl ? 'Generated AI image' : 'No text preview available.'))}</p>
+
+            <small class="muted">Created ${esc(created)}</small>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+              <button class="secondary" data-project-action="open" data-project-id="${esc(item.id)}">Open</button>
+              <button class="secondary" data-project-action="duplicate" data-project-id="${esc(item.id)}">Copy</button>
+              <button class="secondary" data-project-action="delete" data-project-id="${esc(item.id)}">Delete</button>
+            </div>
+          </article>
+        `;
+      }));
+
+      if (projectCards.length) {
+        container.innerHTML = projectCards.join('');
+      } else {
+        container.innerHTML = items.length
+          ? '<div class="empty">No matching projects found.</div>'
+          : '<div class="empty">No projects yet. Save a brief, scene or campaign and it will appear here.</div>';
       }
+    }
 
-      return `
-        <article class="tile">
-          <span class="pill">${esc(item.project_type || 'Project')}</span>
-          <b>${esc(item.title || 'Untitled project')}</b>
+    await renderProjectCards(projects);
 
-          ${thumbnailUrl ? `
-            <img src="${esc(thumbnailUrl)}"
-              alt="${esc(item.title || 'AI Image')}"
-              loading="lazy"
-              style="width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:10px;margin-top:12px;">
-          ` : ''}
+    if (searchBar) {
+      searchBar.oninput = async () => {
+        const keyword = searchBar.value.toLowerCase().trim();
 
-          <p>${esc(preview.slice(0, 150) ||
-            (thumbnailUrl ? 'Generated AI image' : 'No text preview available.'))}</p>
+        const filteredProjects = projects.filter(item =>
+          (item.title || 'Untitled project')
+            .toLowerCase()
+            .includes(keyword)
+        );
 
-          <small class="muted">Created ${esc(created)}</small>
-
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
-            <button class="secondary" data-project-action="open" data-project-id="${esc(item.id)}">Open</button>
-            <button class="secondary" data-project-action="duplicate" data-project-id="${esc(item.id)}">Copy</button>
-            <button class="secondary" data-project-action="delete" data-project-id="${esc(item.id)}">Delete</button>
-          </div>
-        </article>
-      `;
-    }));
-
-    container.innerHTML = projectCards.length
-      ? projectCards.join('')
-      : '<div class="empty">No projects yet. Save a brief, scene or campaign and it will appear here.</div>';
+        await renderProjectCards(filteredProjects);
+      };
+    }
 
   } catch (error) {
     container.innerHTML = '<div class="empty">Could not load your projects.</div>';
