@@ -87,6 +87,15 @@ const pages = {
   </select>
 </div>
 
+<div class="field" style="margin:12px 0 18px;">
+  <select id="project-sort" style="width:100%;">
+    <option value="newest">Newest First</option>
+    <option value="oldest">Oldest First</option>
+    <option value="az">Name: A–Z</option>
+    <option value="za">Name: Z–A</option>
+  </select>
+</div>
+
 <div id="projects-list" class="grid">
       <div class="empty">Loading your projects...</div>
     </div>
@@ -553,13 +562,12 @@ let editingProjectId = null;
 let editingProjectStudio = null;
 let editingProjectOriginalType = null;
 
-
-
 async function drawProjects() {
   const count = document.querySelector('#projects-count');
   const container = document.querySelector('#projects-list');
   const searchBar = document.querySelector('#project-search');
   const categoryFilter = document.querySelector('#project-category');
+  const sortSelect = document.querySelector('#project-sort');
   const details = document.querySelector('#project-details');
   const editor = document.querySelector('#project-editor');
 
@@ -666,30 +674,61 @@ async function drawProjects() {
       }
     }
 
-    async function applyProjectFilters() {
-      const keyword = searchBar?.value.toLowerCase().trim() || '';
-      const selectedCategory = categoryFilter?.value || 'all';
+  
+async function applyProjectFilters() {
+  const keyword = searchBar?.value.toLowerCase().trim() || '';
+  const selectedCategory = categoryFilter?.value || 'all';
+  const sortOrder = sortSelect?.value || 'newest';
 
-      const filteredProjects = projects.filter(item => {
-        const title = (item.title || 'Untitled project').toLowerCase();
-        const matchesSearch = title.includes(keyword);
-        const matchesCategory = selectedCategory === 'all' ||
-          (item.project_type || 'Project') === selectedCategory;
+  const filteredProjects = projects.filter(item => {
+    const title = (item.title || 'Untitled project').toLowerCase();
+    const matchesSearch = title.includes(keyword);
 
-        return matchesSearch && matchesCategory;
-      });
+    const matchesCategory = selectedCategory === 'all' ||
+      (item.project_type || 'Project') === selectedCategory;
 
-      await renderProjectCards(filteredProjects);
+    return matchesSearch && matchesCategory;
+  });
+
+  filteredProjects.sort((a, b) => {
+    if (sortOrder === 'newest') {
+      return new Date(b.created_at || 0) - new Date(a.created_at || 0);
     }
 
-    if (searchBar) {
-      searchBar.oninput = applyProjectFilters;
+    if (sortOrder === 'oldest') {
+      return new Date(a.created_at || 0) - new Date(b.created_at || 0);
     }
 
-    if (categoryFilter) {
-      categoryFilter.onchange = applyProjectFilters;
+    const titleA = (a.title || 'Untitled project').toLowerCase();
+    const titleB = (b.title || 'Untitled project').toLowerCase();
+
+    if (sortOrder === 'az') {
+      return titleA.localeCompare(titleB);
     }
 
+    if (sortOrder === 'za') {
+      return titleB.localeCompare(titleA);
+    }
+
+    return 0;
+  });
+
+  await renderProjectCards(filteredProjects);
+}
+
+if (searchBar) {
+  searchBar.oninput = applyProjectFilters;
+}
+
+if (categoryFilter) {
+  categoryFilter.onchange = applyProjectFilters;
+}
+
+if (sortSelect) {
+  sortSelect.onchange = applyProjectFilters;
+}
+
+    
     await applyProjectFilters();
 
   } catch (error) {
